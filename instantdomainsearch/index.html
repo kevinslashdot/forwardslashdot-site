@@ -1977,7 +1977,9 @@
       var selectedRegistrar = (function () {
         try {
           var saved = localStorage.getItem(REGISTRAR_KEY);
-          if (saved) return registrarById(saved).id;
+          // GoDaddy stays selectable, but it is not the default until its affiliate link is set.
+          if (saved && saved !== "godaddy") return registrarById(saved).id;
+          if (saved === "godaddy") localStorage.removeItem(REGISTRAR_KEY);
         } catch (_) {}
         return "namecheap";
       })();
