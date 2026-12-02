@@ -1518,6 +1518,13 @@ export default {
       });
     }
 
+    if (request.method === "GET" && path === "/BingSiteAuth.xml") {
+      return new Response(
+        "<?xml version=\"1.0\"?>\n<users>\n\t<user>B53E38ECBFEBD15C07AE2B7117DED7D5</user>\n</users>\n",
+        { headers: { "content-type": "text/xml; charset=utf-8", "cache-control": "public, max-age=300" } }
+      );
+    }
+
     if (request.method === "GET" && path === "/apple-touch-icon.png") {
       return new Response(await appleTouchIconPng(), {
         headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable" }
