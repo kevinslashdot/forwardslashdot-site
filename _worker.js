@@ -1147,17 +1147,34 @@ function rdapBase(domain) {
   return RDAP_BASES[pair] || RDAP_BASES[labels[labels.length - 1]] || "";
 }
 
-async function rdapStatus(domain) {
-  const base = rdapBase(domain);
-  if (!base) return null;
-  const res = await fetch(base + "/domain/" + encodeURIComponent(domain), {
-    headers: { accept: "application/rdap+json, application/json" },
+async function rdapOnce(url) {
+  const res = await fetch(url, {
+    headers: {
+      accept: "application/rdap+json, application/json",
+      "user-agent": "forwardslashdot-domain-checker/1.0 (+https://forwardslashdot.com)",
+    },
     signal: AbortSignal.timeout(4000),
     redirect: "follow",
   });
   if (res.status === 404) return "available";
   if (res.ok) return "registered";
   return null;
+}
+
+async function rdapStatus(domain) {
+  const base = rdapBase(domain);
+  const encoded = encodeURIComponent(domain);
+  if (base) {
+    try {
+      const direct = await rdapOnce(base + "/domain/" + encoded);
+      if (direct) return direct;
+    } catch (_) {}
+  }
+  try {
+    return await rdapOnce("https://rdap.org/domain/" + encoded);
+  } catch (_) {
+    return null;
+  }
 }
 
 async function dnsQuery(name, type) {
