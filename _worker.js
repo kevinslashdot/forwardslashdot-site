@@ -1126,6 +1126,40 @@ function domainArea(raw) {
   return DOMAIN_AREAS.has(area) ? area : "instant_domain_search";
 }
 
+// Registry RDAP bases for the endings the search checks most. NXDOMAIN is not
+// enough to call a name available, and the origin API is not on this path.
+const RDAP_BASES = {
+  com: "https://rdap.verisign.com/com/v1",
+  net: "https://rdap.verisign.com/net/v1",
+  org: "https://rdap.publicinterestregistry.org/rdap",
+  io: "https://rdap.identitydigital.services/rdap",
+  ai: "https://rdap.identitydigital.services/rdap",
+  ca: "https://rdap.ca.fury.ca/rdap",
+  app: "https://pubapi.registry.google/rdap",
+  dev: "https://pubapi.registry.google/rdap",
+  xyz: "https://rdap.centralnic.com/xyz",
+};
+
+function rdapBase(domain) {
+  const labels = domain.split(".");
+  if (labels.length < 2) return "";
+  const pair = labels.slice(-2).join(".");
+  return RDAP_BASES[pair] || RDAP_BASES[labels[labels.length - 1]] || "";
+}
+
+async function rdapStatus(domain) {
+  const base = rdapBase(domain);
+  if (!base) return null;
+  const res = await fetch(base + "/domain/" + encodeURIComponent(domain), {
+    headers: { accept: "application/rdap+json, application/json" },
+    signal: AbortSignal.timeout(4000),
+    redirect: "follow",
+  });
+  if (res.status === 404) return "available";
+  if (res.ok) return "registered";
+  return null;
+}
+
 async function dnsQuery(name, type) {
   const res = await fetch(
     "https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(name) + "&type=" + type,
@@ -1246,19 +1280,35 @@ async function handleDomain(request, env, ctx) {
   }
 
   let status = null;
+  let source = "dns";
   try {
     status = await edgeStatus(raw);
   } catch (_) {
     status = null;
   }
-  if (status !== "available" && status !== "registered") return proxyDomain(url, key, cache, ctx);
+  if (status !== "available" && status !== "registered") {
+    try {
+      status = await rdapStatus(raw);
+      source = "rdap";
+    } catch (_) {
+      status = null;
+    }
+  }
+  if (status !== "available" && status !== "registered") {
+    return domainResponse({
+      count: 1,
+      results: [{ domain: raw, status: "unknown", source: null, cached: false }],
+      batch_cap: 25,
+      timing_ms: Date.now() - started
+    }, 0);
+  }
 
   const body = {
     count: 1,
     results: [Object.assign({
       domain: raw,
       status: status,
-      source: "dns",
+      source: source,
       cached: false
     }, affiliateFields(env, raw, status))],
     batch_cap: 25,

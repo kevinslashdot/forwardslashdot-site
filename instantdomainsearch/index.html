@@ -2387,6 +2387,7 @@
         else if (state === "registered") statusLabel = "Taken";
         else if (isPrimary && note) statusLabel = note;
         else if (state === "invalid") statusLabel = "Invalid";
+        else if (state === "unknown") statusLabel = "Try again";
         else statusLabel = "Checking";
 
         main.querySelector(".answer-substatus .status-text").textContent = statusLabel;
@@ -2601,13 +2602,13 @@
         var primary = cacheGet(label + ending);
         if (primary && primary.status === "available") compose.classList.add("is-available");
         else if (primary && primary.status === "registered") compose.classList.add("is-taken");
-        else if (!primaryNote) compose.classList.add("is-checking");
+        else if (!primaryNote && !(primary && primary.status === "unknown")) compose.classList.add("is-checking");
       }
 
       function cacheGet(domain) {
         var hit = cache.get(domain);
         if (!hit) return null;
-        if (Date.now() - hit.at > CACHE_TTL_MS) {
+        if (Date.now() - hit.at > (hit.ttl || CACHE_TTL_MS)) {
           cache.delete(domain);
           return null;
         }
@@ -2717,8 +2718,9 @@
             }).then(function (data) {
               if (signal.aborted) return;
               var row = data && data.results && data.results[0];
-              if (!row) return;
-              if (row.status === "available" || row.status === "registered" || row.status === "invalid") {
+              if (!row) {
+                cacheSet(other, "unknown", other, { ttl: 15000, status: "unknown" });
+              } else if (row.status === "available" || row.status === "registered" || row.status === "invalid") {
                 cacheSet(other, row.status, row.domain, {
                   affiliate_url: row.affiliate_url || "",
                   disclosure: row.disclosure || "",
@@ -2728,9 +2730,15 @@
                   timing_ms: typeof data.timing_ms === "number" ? data.timing_ms : null,
                   status: row.status
                 });
-                if (normalizeLabel(nameInput.value) === label) renderAnswers();
+              } else {
+                cacheSet(other, "unknown", row.domain || other, { ttl: 15000, status: "unknown" });
               }
-            }).catch(function () {});
+              if (normalizeLabel(nameInput.value) === label) renderAnswers();
+            }).catch(function () {
+              if (signal.aborted) return;
+              cacheSet(other, "unknown", other, { ttl: 15000, status: "unknown" });
+              if (normalizeLabel(nameInput.value) === label) renderAnswers();
+            });
           });
         }, 180);
       }
@@ -2782,6 +2790,8 @@
                 timing_ms: typeof data.timing_ms === "number" ? data.timing_ms : null,
                 status: status
               });
+            } else {
+              cacheSet(domain, "unknown", row.domain || domain, { ttl: 15000, status: "unknown" });
             }
             renderAnswers();
             if (window.__domainSearchPerf) {
