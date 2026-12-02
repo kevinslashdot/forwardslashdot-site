@@ -31,6 +31,36 @@ BOOTSTRAP_BODY = {
 }
 
 
+def test_impact_tracking_url_wraps_destination():
+    cfg = AffiliateConfig(
+        base_url="https://www.namecheap.com/domains/registration/results/",
+        param_name="",
+        affiliate_id="",
+        tracking_url="https://registrar.example/c/1/2/3",
+    )
+    url = cfg.build_url("free-domain-xyz.com")
+    assert url.startswith("https://registrar.example/c/1/2/3?u=")
+    assert "namecheap.com" not in url.split("?u=", 1)[0]
+    from urllib.parse import unquote
+
+    dest = unquote(url.split("?u=", 1)[1])
+    assert dest == (
+        "https://www.namecheap.com/domains/registration/results/?domain=free-domain-xyz.com"
+    )
+
+
+def test_tracking_env_overrides_query_param_style(monkeypatch):
+    monkeypatch.setenv("AFFILIATE_TRACKING_URL", "https://registrar.example/c/1/2/3")
+    monkeypatch.setenv("AFFILIATE_DEST_URL", "https://www.namecheap.com/domains/registration/results/")
+    monkeypatch.setenv("AFFILIATE_BASE_URL", "https://ignored.example/")
+    monkeypatch.setenv("AFFILIATE_PARAM_NAME", "aff")
+    monkeypatch.setenv("AFFILIATE_ID", "SHOULD-NOT-APPEAR")
+    cfg = AffiliateConfig.from_env()
+    assert cfg is not None
+    assert "SHOULD-NOT-APPEAR" not in cfg.build_url("example.com")
+    assert cfg.build_url("example.com").startswith("https://registrar.example/c/1/2/3?u=")
+
+
 def _affiliate() -> AffiliateConfig:
     return AffiliateConfig(
         base_url="https://www.namecheap.com/domains/registration/results/",

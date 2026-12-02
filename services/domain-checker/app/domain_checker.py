@@ -5,11 +5,16 @@ NS/SOA probes when RDAP is inconclusive. Results are cached in-process with
 a bounded TTL cache.
 
 Affiliate / referral links (optional):
-  Set AFFILIATE_BASE_URL, AFFILIATE_PARAM_NAME, and AFFILIATE_ID to append a
-  registrar deep-link when a domain looks available. Leave them unset to omit
-  affiliate fields entirely.
+  Set either an Impact tracking link plus a destination, or the older
+  query-param trio. Leave them unset to omit affiliate fields entirely.
 
-  Namecheap-style example (do not commit real affiliate IDs):
+  Impact deep link (do not commit real tracking URLs):
+    AFFILIATE_TRACKING_URL=https://registrar.example/c/PUB/AD/CAMPAIGN
+    AFFILIATE_DEST_URL=https://www.namecheap.com/domains/registration/results/
+  Resulting URL shape:
+    https://registrar.example/c/PUB/AD/CAMPAIGN?u=<encoded results URL with ?domain=example.com>
+
+  Query-param example:
     AFFILIATE_BASE_URL=https://www.namecheap.com/domains/registration/results/
     AFFILIATE_PARAM_NAME=aff
     AFFILIATE_ID=YOUR_AFFILIATE_ID
@@ -32,7 +37,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Literal
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import dns.asyncresolver
 import dns.rdatatype
@@ -78,6 +83,7 @@ class AffiliateConfig:
     base_url: str
     param_name: str
     affiliate_id: str
+    tracking_url: str = ""
     disclosure: str = (
         "Affiliate disclosure: forwardslashdot.com may earn a commission "
         "if you register a domain through this link."
@@ -86,6 +92,10 @@ class AffiliateConfig:
 
     @classmethod
     def from_env(cls) -> AffiliateConfig | None:
+        tracking = (os.getenv("AFFILIATE_TRACKING_URL") or "").strip()
+        dest = (os.getenv("AFFILIATE_DEST_URL") or "").strip()
+        if tracking and dest:
+            return cls(base_url=dest, param_name="", affiliate_id="", tracking_url=tracking)
         base = (os.getenv("AFFILIATE_BASE_URL") or "").strip()
         param = (os.getenv("AFFILIATE_PARAM_NAME") or "").strip()
         aff_id = (os.getenv("AFFILIATE_ID") or "").strip()
@@ -94,6 +104,14 @@ class AffiliateConfig:
         return cls(base_url=base, param_name=param, affiliate_id=aff_id)
 
     def build_url(self, domain: str) -> str:
+        if self.tracking_url:
+            sep = "&" if "?" in self.base_url else "?"
+            if self.base_url.endswith(("?", "&")):
+                dest = f"{self.base_url}{urlencode({'domain': domain})}"
+            else:
+                dest = f"{self.base_url}{sep}{urlencode({'domain': domain})}"
+            join = "&" if "?" in self.tracking_url else "?"
+            return f"{self.tracking_url}{join}u={quote(dest, safe='')}"
         # Preserve any existing query on the base URL; always add domain + aff.
         sep = "&" if "?" in self.base_url else "?"
         query = urlencode({"domain": domain, self.param_name: self.affiliate_id})

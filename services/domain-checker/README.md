@@ -55,15 +55,22 @@ services/domain-checker/
 | `DATABASE_URL` / `NEON_DATABASE_URL` | No | Postgres (Neon) for durable `/stats` aggregates; uses schema `domain_checker` |
 | `METRICS_PG_SCHEMA` | No | Override Postgres schema (default `domain_checker`) |
 | `METRICS_PATH` | No | JSON file fallback when DB unset (default `/data/metrics.json` in Docker, else `/tmp/…`) |
-| `AFFILIATE_BASE_URL` | No | Registrar search/register base URL |
+| `AFFILIATE_TRACKING_URL` | No | Impact (or similar) tracking link. Used with `AFFILIATE_DEST_URL`. |
+| `AFFILIATE_DEST_URL` | No | Registrar results page the tracking link wraps. `domain` is appended, then the whole URL is passed as `u`. |
+| `AFFILIATE_BASE_URL` | No | Registrar search/register base URL for the query-param style |
 | `AFFILIATE_PARAM_NAME` | No | Query param name for the affiliate id |
 | `AFFILIATE_ID` | No | Affiliate / referral id |
 
-If any of the three `AFFILIATE_*` values is missing, affiliate fields are **omitted** from responses.
+Tracking mode wins when both `AFFILIATE_TRACKING_URL` and `AFFILIATE_DEST_URL` are set. Otherwise all three query-param values are required. If neither set is complete, affiliate fields are **omitted** from responses.
 
-Referral env is intentionally blank for now. Namecheap-style example (comments / local `.env` only — do not commit real IDs):
+Do not commit real tracking URLs or affiliate ids. Set them as host secrets.
 
 ```bash
+# Impact deep link
+# AFFILIATE_TRACKING_URL=https://registrar.example/c/PUB/AD/CAMPAIGN
+# AFFILIATE_DEST_URL=https://www.namecheap.com/domains/registration/results/
+
+# Query-param style
 # AFFILIATE_BASE_URL=https://www.namecheap.com/domains/registration/results/
 # AFFILIATE_PARAM_NAME=aff
 # AFFILIATE_ID=YOUR_AFFILIATE_ID
