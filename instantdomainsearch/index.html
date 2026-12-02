@@ -1922,10 +1922,11 @@
           rel: "sponsored noopener noreferrer",
           url: function (domain, row) {
             if (row && row.affiliate_url) return row.affiliate_url;
-            return "https://www.namecheap.com/domains/registration/results/?domain=" + encodeURIComponent(domain);
+            var dest = "https://www.namecheap.com/domains/registration/results/?domain=" + encodeURIComponent(domain);
+            return "https://namecheap.pxf.io/c/8301761/1632743/5618?u=" + encodeURIComponent(dest);
           },
           disclosure: function (apiDisclosure) {
-            return apiDisclosure || "Direct link to Namecheap (opens in a new tab). Searches are never logged.";
+            return apiDisclosure || "Namecheap links are affiliate links. forwardslashdot.com may earn a commission if you register. Searches are never logged.";
           }
         },
         {
